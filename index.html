@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Criscione Carmen — Listado de Precios y Pedidos</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    :root {
+      --paper: #f7f6f2;
+      --surface: #ffffff;
+      --ink: #141414;
+      --muted: #555555;
+      --rule: #222222;
+      --rule-soft: #d6d3cb;
+      --accent: #1f3a2d;
+      --accent-2: #9e2a2b;
+      --ok: #1b7a43;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--paper);
+      color: var(--ink);
+      font-family: "Courier New", Courier, monospace;
+      font-size: 13px;
+      line-height: 1.35;
+      padding-bottom: 90px;
+    }
+
+    /* Encabezado estilo listado */
+    .sheet-header {
+      background: var(--surface);
+      border-bottom: 2px solid var(--rule);
+      padding: 14px 18px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .sheet-top {
+      max-width: 1160px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    .brand-title { font-size: 1.35rem; font-weight: 700; letter-spacing: 0.5px; }
+    .brand-sub { font-size: 0.85rem; color: var(--muted); }
+    .meta-box { text-align: right; font-size: 0.82rem; }
+    .notices {
+      max-width: 1160px;
+      margin: 8px auto 0;
+      padding-top: 8px;
+      border-top: 1px dashed var(--rule);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--accent-2);
+    }
+
+    .container { max-width: 1160px; margin: 16px auto; padding: 0 14px; }
+
+    .btn {
+      font-family: system-ui, -apple-system, sans-serif;
+      border: 1px solid var(--rule);
+      background: var(--surface);
+      color: var(--ink);
+      padding: 7px 12px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.85rem;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-dark { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .btn-ok { background: var(--ok); color: #fff; border-color: var(--ok); }
+    .btn-danger { background: var(--accent-2); color: #fff; border-color: var(--accent-2); }
+    .btn-sm { padding: 4px 8px; font-size: 0.78rem; }
+
+    .view { display: none; }
+    .view.active { display: block; }
+
+    /* Promos */
+    .promo-strip {
+      background: #fff8e6;
+      border: 1px solid var(--rule);
+      border-left: 5px solid var(--accent-2);
+      padding: 10px 14px;
+      margin-bottom: 14px;
+    }
+
+    /* Filtros */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+      background: var(--surface);
+      padding: 10px;
+      border: 1px solid var(--rule);
+    }
+    .toolbar input, .toolbar select {
+      font-family: inherit;
+      padding: 7px 10px;
+      border: 1px solid var(--rule);
+      background: var(--paper);
+      font-size: 0.88rem;
+    }
+    .toolbar input { flex: 1; min-width: 210px; }
+
+    /* Tabla estilo PDF */
+    .rubro-block {
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      margin-bottom: 16px;
+    }
+    .rubro-head {
+      background: #e9e6de;
+      border-bottom: 1px solid var(--rule);
+      padding: 6px 10px;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+    }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td {
+      padding: 5px 8px;
+      border-bottom: 1px solid var(--rule-soft);
+      text-align: left;
+      vertical-align: middle;
+    }
+    th { font-size: 0.78rem; background: #faf9f6; border-bottom: 1.5px solid var(--rule); }
+    .col-code { width: 78px; font-weight: 700; }
+    .col-price { width: 120px; text-align: right; white-space: nowrap; font-weight: 700; }
+    .col-qty { width: 125px; text-align: center; white-space: nowrap; }
+    .qty-box { display: inline-flex; align-items: center; gap: 4px; }
+    .qty-box span { min-width: 22px; text-align: center; font-weight: 700; }
+
+    /* Barra flotante del carrito */
+    .cart-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: var(--accent);
+      color: #fff;
+      padding: 10px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      z-index: 30;
+      box-shadow: 0 -3px 10px rgba(0,0,0,0.18);
+    }
+
+    /* Modal / Drawer Carrito */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.55);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      z-index: 50;
+      padding: 14px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface);
+      border: 2px solid var(--rule);
+      width: 100%;
+      max-width: 680px;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 16px;
+    }
+    #orderCanvas {
+      width: 100%;
+      border: 1px solid var(--rule);
+      margin-top: 10px;
+      display: none;
+    }
+
+    /* Admin */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .grid-form {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 8px;
+      margin: 10px 0;
+    }
+    .grid-form input, .grid-form select {
+      padding: 7px 9px;
+      border: 1px solid var(--rule);
+      font-family: inherit;
+    }
+    footer {
+      max-width: 1160px;
+      margin: 24px auto 0;
+      padding: 0 14px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    footer a { color: var(--ink); cursor: pointer; text-decoration: underline; }
+  </style>
+</head>
+<body>
+
+  <header class="sheet-header">
+    <div class="sheet-top">
+      <div>
+        <div class="brand-title" id="hdrTitle">CRISCIONE CARMEN</div>
+        <div class="brand-sub" id="hdrSub">Listado de Precios Ordenados por Rubro y Descripción</div>
+      </div>
+      <div class="meta-box">
+        <div>Fecha: <strong id="hdrDate">12/12/2026</strong></div>
+        <div style="margin-top:6px;">
+          <button class="btn btn-sm" id="btnBackCatalog" style="display:none;" onclick="switchView('catalog')">← Ver Catálogo</button>
+          <button class="btn btn-dark btn-sm" onclick="openCart()">Carrito (<span id="cartCountTop">0</span>)</button>
+        </div>
+      </div>
+    </div>
+    <div class="notices" id="noticesBar"></div>
+  </header>
+
+  <main class="container">
+    <!-- VISTA PÚBLICA (QR) -->
+    <section id="catalogView" class="view active">
+      <div id="promosBox"></div>
+
+      <div class="toolbar">
+        <input type="text" id="searchInput" placeholder="Buscar por código, rubro o descripción..." oninput="renderCatalog()" />
+        <select id="rubroFilter" onchange="renderCatalog()">
+          <option value="">Todos los rubros</option>
+        </select>
+        <button class="btn btn-sm" onclick="clearFilters()">Limpiar</button>
+      </div>
+
+      <div id="catalogContainer"></div>
+    </section>
+
+    <!-- VISTA ADMIN -->
+    <section id="adminView" class="view">
+      <div id="adminLogin" class="panel" style="max-width:380px; margin:30px auto;">
+        <h3>Acceso Administrador — Criscione</h3>
+        <p class="brand-sub" style="margin:6px 0 10px;">Clave por defecto: <strong>1234</strong></p>
+        <input type="password" id="pinInput" placeholder="Clave" style="width:100%; padding:8px; margin-bottom:8px; border:1px solid var(--rule);" />
+        <button class="btn btn-dark" style="width:100%; justify-content:center;" onclick="loginAdmin()">Ingresar</button>
+      </div>
+
+      <div id="adminBody" style="display:none;">
+        <div class="panel">
+          <h3>1. Encabezado y contactos</h3>
+          <div class="grid-form">
+            <input type="text" id="cfgTitle" placeholder="Título" />
+            <input type="text" id="cfgDate" placeholder="Fecha (12/12/2026)" />
+            <input type="text" id="cfgTel" placeholder="Teléfonos / Avisos" />
+            <input type="text" id="cfgWa" placeholder="WhatsApp (ej: 5493434241543)" />
+            <input type="text" id="cfgIg" placeholder="Instagram (sin @)" />
+          </div>
+          <button class="btn btn-ok btn-sm" onclick="saveConfig()">Guardar configuración</button>
+        </div>
+
+        <div class="panel">
+          <h3>2. Promociones</h3>
+          <div class="grid-form">
+            <input type="text" id="promoTitle" placeholder="Título promo" />
+            <input type="text" id="promoDesc" placeholder="Detalle promo" />
+          </div>
+          <button class="btn btn-dark btn-sm" onclick="addPromo()">+ Agregar promo</button>
+          <div id="adminPromosList" style="margin-top:10px;"></div>
+        </div>
+
+        <div class="panel">
+          <h3>3. Agregar / Editar producto (Código, Rubro, Descripción, Pr.(1))</h3>
+          <div class="grid-form">
+            <input type="text" id="prodCode" placeholder="Código" />
+            <input type="text" id="prodRubro" placeholder="Rubro (ej: 1 - LIMPIEZA)" />
+            <input type="text" id="prodDesc" placeholder="Descripción" />
+            <input type="text" id="prodPrice" placeholder="Precio Pr.(1) (ej: 2,971.841)" />
+          </div>
+          <button class="btn btn-dark btn-sm" onclick="addOrUpdateProduct()">Guardar producto</button>
+
+          <div class="toolbar" style="margin-top:12px;">
+            <input type="text" id="adminSearch" placeholder="Filtrar en tabla de edición..." oninput="renderAdminProducts()" />
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Código</th>
+                  <th>Rubro</th>
+                  <th>Descripción</th>
+                  <th>Pr.(1)</th>
+                  <th>Acción</th>
+                </tr>
+              </thead>
+              <tbody id="adminProductsTable"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h3>4. Sincronización (datos.json) y QR fijo</h3>
+          <p class="brand-sub">Descargá <code>datos.json</code> y subilo al repo <code>criscione</code> para que todos los clientes vean los cambios al escanear el QR.</p>
+          <div style="display:flex; flex-wrap:wrap; gap:8px; margin:10px 0;">
+            <button class="btn btn-dark btn-sm" onclick="exportJSON()">⬇ Descargar datos.json</button>
+            <label class="btn btn-sm">⬆ Importar JSON <input type="file" accept=".json" style="display:none;" onchange="importJSON(event)" /></label>
+          </div>
+          <div id="qrBox" style="margin-top:12px; display:flex; flex-direction:column; align-items:center; gap:8px;">
+            <div id="qrcode"></div>
+            <div id="qrUrl" class="brand-sub"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- BARRA INFERIOR CARRITO -->
+  <div class="cart-bar">
+    <div>
+      <strong id="cartSummaryText">Carrito vacío</strong>
+    </div>
+    <button class="btn btn-ok" onclick="openCart()">Ver Pedido e Imagen</button>
+  </div>
+
+  <!-- MODAL CARRITO -->
+  <div class="modal-backdrop" id="cartModal">
+    <div class="modal">
+      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--rule); padding-bottom:8px;">
+        <h3>Detalle del Pedido</h3>
+        <button class="btn btn-sm" onclick="closeCart()">Cerrar ✕</button>
+      </div>
+      <div id="cartItemsBox" style="margin:12px 0;"></div>
+      <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;">
+        <button class="btn btn-dark" onclick="generateOrderImage()">🖼 Generar Imagen del Pedido</button>
+        <a class="btn btn-ok" id="waShareBtn" target="_blank">WhatsApp</a>
+        <a class="btn" id="igShareBtn" target="_blank">Instagram</a>
+        <button class="btn btn-danger btn-sm" onclick="clearCart()">Vaciar</button>
+      </div>
+      <canvas id="orderCanvas" width="900" height="1200"></canvas>
+    </div>
+  </div>
+
+  <footer>
+    <span id="footerInfo">Criscione Carmen • Listado 12/12/2026</span>
+    <a onclick="switchView('admin')">Administrar</a>
+  </footer>
+
+  <script>
+    const ADMIN_PIN = "1234";
+    const STORAGE_KEY = "criscione_data_v1";
+
+    // Muestra representativa extraída del PDF adjunto (podés ampliar o importar el JSON completo)
+    const DEFAULT_DATA = {
+      config: {
+        title: "CRISCIONE CARMEN",
+        subtitle: "Listado de Precios Ordenados por Rubro y Descripción",
+        date: "12/12/2026",
+        notices: [
+          "A.CONTROLE SU PEDIDO GRACIAS",
+          "A/PRECIOS SOLAMENTE EFECTIVO +IVA",
+          "ALISTA SUJETA A CAMBIOS S/ AVISO",
+          "ATEL 4241543 154062607"
+        ],
+        whatsapp: "5493434241543",
+        instagram: ""
+      },
+      promos: [],
+      products: [
+        // Rubro 1 - LIMPIEZA
+        { code: "234", rubro: "1 - LIMPIEZA", desc: "BALDE DE 9L", price: 2971.841 },
+        { code: "543", rubro: "1 - LIMPIEZA", desc: "BALERINA CHICA", price: 952.996 },
+        { code: "544", rubro: "1 - LIMPIEZA", desc: "BALERINAGRANDE", price: 1689.288 },
+        { code: "510", rubro: "1 - LIMPIEZA", desc: "BROCHES X 12 MADERA", price: 1289.026 },
+        { code: "692", rubro: "1 - LIMPIEZA", desc: "BROCHES X 12 PLASTICOS", price: 1257.380 },
+        { code: "112", rubro: "1 - LIMPIEZA", desc: "BURLETE DE ARENA", price: 2459.838 },
+        { code: "128", rubro: "1 - LIMPIEZA", desc: "CEBO PARA CUCURACHAS X6", price: 4050.176 },
+        { code: "413", rubro: "1 - LIMPIEZA", desc: "CEPILLO DE PLASTICO", price: 1968.104 },
+        { code: "420", rubro: "1 - LIMPIEZA", desc: "CEPILLO PLANCHITA", price: 2220.600 },
+        { code: "761", rubro: "1 - LIMPIEZA", desc: "CIF CREMA X 375", price: 2525.708 },
+        { code: "765", rubro: "1 - LIMPIEZA", desc: "CIF SACHET ANTIGRASA X 450", price: 2403.705 },
+        { code: "707", rubro: "1 - LIMPIEZA", desc: "CUCARACHAS JERINGAS", price: 5179.799 },
+        { code: "589", rubro: "1 - LIMPIEZA", desc: "DESODORANTE AEROSOL POET", price: 3692.513 },
+        { code: "213", rubro: "1 - LIMPIEZA", desc: "LAVANDINA AYUDIN X1 L", price: 1397.625 },
+        { code: "240", rubro: "1 - LIMPIEZA", desc: "LYSOFORM X 495 LAV/AIRES", price: 5330.236 },
+        { code: "841", rubro: "1 - LIMPIEZA", desc: "RAID CUCARACHAS AEROSOL", price: 6500.016 },
+        { code: "1129", rubro: "1 - LIMPIEZA", desc: "REPELENTE OFF NARANJA X 170 CC", price: 8895.705 },
+        // Rubro 2 - MERCERIA
+        { code: "582", rubro: "2 - MERCERIA", desc: "AGUJAS CANASTITAS", price: 726.582 },
+        { code: "913", rubro: "2 - MERCERIA", desc: "ALFILER DISCO X 40", price: 526.694 },
+        { code: "157", rubro: "2 - MERCERIA", desc: "CORDON X 110X 12", price: 3720.000 },
+        // Rubro 3 - PERFUMERIA
+        { code: "787", rubro: "3 - PERFUMERIA", desc: "AFEITA BIC 3 FILOS X1", price: 1494.988 },
+        { code: "1400", rubro: "3 - PERFUMERIA", desc: "PAÑAL PAMPERS G/ CHICO/XG/XXG", price: 4549.984 },
+        // Rubro 4 - PILAS
+        { code: "223", rubro: "4 - PILAS", desc: "PILAS DURACEL AA X 1", price: 1300.203 },
+        // Rubro 5 - PEGAMENTO
+        { code: "400", rubro: "5 - PEGAMENTO", desc: "LA GOTITA GEL X 1", price: 2938.693 },
+        { code: "406", rubro: "5 - PEGAMENTO", desc: "POXIPOL X 1", price: 7163.064 },
+        // Rubro 6 - LIBRERIA
+        { code: "421", rubro: "6 - LIBRERIA", desc: "BIROME BIC T/F", price: 853.267 },
+        { code: "714", rubro: "6 - LIBRERIA", desc: "RESMA", price: 8174.459 },
+        // Rubro 7 - ESPECIES
+        { code: "444", rubro: "7 - ESPECIES", desc: "OREGANO X 25 GR", price: 1391.103 },
+        // Rubro 9 - GALLETITAS
+        { code: "1055", rubro: "9 - GALLETITAS", desc: "BAGLEY SURTIDAS X 390", price: 3459.633 },
+        { code: "1127", rubro: "9 - GALLETITAS", desc: "GALLETITAS CHOCOLINASX 170", price: 1859.752 },
+        // Rubro 10 - JUGUETES
+        { code: "950", rubro: "10 - JUGUETES", desc: "PELOTA DE FUTBOL", price: 16499.999 },
+        // Rubro 11 - COPETIN
+        { code: "313", rubro: "11 - COPETIN", desc: "PAPAS FRITAS CACHI X 1KG", price: 14300.167 },
+        // Rubro 12 - GOLOSINAS
+        { code: "991", rubro: "12 - GOLOSINAS", desc: "PASTILLA HALLS X 12U", price: 9230.007 },
+        // Rubro 13 - ALFAJORES
+        { code: "119", rubro: "13 - ALFAJORES", desc: "ALFAJOR RASTA", price: 1510.602 },
+        // Rubro 14 - CARAMELO
+        { code: "663", rubro: "14 - CARAMELO", desc: "FLYN PAFF X 70 U", price: 8190.264 },
+        // Rubro 15 - CHOCOLATES
+        { code: "635", rubro: "15 - CHOCOLATES", desc: "BON O BON X 30U", price: 17581.642 },
+        // Rubro 16 - CHICLES
+        { code: "608", rubro: "16 - CHICLES", desc: "BELDENT X 20 U", price: 16128.851 },
+        // Rubro 17 - ANALGESICOS
+        { code: "1007", rubro: "17 - ANALGESICOS", desc: "TAFIROL PLUS X 8", price: 4810.000 },
+        // Rubro 18 - BOLSAS
+        { code: "1046", rubro: "18 - BOLSAS", desc: "CAMISETA 40X50", price: 4881.680 },
+        // Rubro 19 - ENCENDEDORES
+        { code: "537", rubro: "19 - ENCENDEDORES", desc: "ENCENDEDOR BIC CLASIC X6", price: 9360.224 },
+        // Rubro 20 - VARIOS
+        { code: "513", rubro: "20 - VARIOS", desc: "TERMO LUMILAGRO X 1", price: 12548.900 },
+        // Rubro 21 - HELADOS
+        { code: "1070", rubro: "21 - HELADOS", desc: "HELADO BOMBON TINCHO X20", price: 12300.000 },
+        // Rubro 23 - COMESTIBLES
+        { code: "390", rubro: "23 - COMESTIBLES", desc: "ACEITE NATURA X 900", price: 4965.997 },
+        // Rubro 24 - BEBIDAS
+        { code: "1211", rubro: "24 - BEBIDAS", desc: "COCA/FANTA/SPRITE X 500 X 12", price: 23111.398 }
+      ]
+    };
+
+    let data = structuredClone(DEFAULT_DATA);
+    let cart = {}; // { key: qty }
+    let qrReady = false;
+
+    async function init() {
+      try {
+        const res = await fetch("./datos.json?t=" + Date.now());
+        if (res.ok) data = await res.json();
+        else loadLocal();
+      } catch { loadLocal(); }
+
+      renderHeader();
+      populateRubros();
+      renderCatalog();
+      updateCartUI();
+
+      if (window.location.hash === "#admin") switchView("admin");
+    }
+
+    function loadLocal() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) { try { data = JSON.parse(raw); } catch {} }
+    }
+
+    function saveLocal() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      renderHeader();
+      populateRubros();
+      renderCatalog();
+      renderAdminProducts();
+      renderAdminPromos();
+      updateCartUI();
+    }
+
+    function fmtPrice(n) {
+      return Number(n || 0).toLocaleString("es-AR", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+    }
+
+    function renderHeader() {
+      document.getElementById("hdrTitle").textContent = data.config.title;
+      document.getElementById("hdrSub").textContent = data.config.subtitle;
+      document.getElementById("hdrDate").textContent = data.config.date;
+      document.getElementById("noticesBar").innerHTML = (data.config.notices || []).map(t => `<span>• ${esc(t)}</span>`).join("");
+      document.getElementById("footerInfo").textContent = `${data.config.title} • Listado ${data.config.date}`;
+    }
+
+    function populateRubros() {
+      const sel = document.getElementById("rubroFilter");
+      const current = sel.value;
+      const rubros = [...new Set(data.products.map(p => p.rubro))];
+      sel.innerHTML = `<option value="">Todos los rubros</option>` + rubros.map(r => `<option value="${esc(r)}">${esc(r)}</option>`).join("");
+      sel.value = current;
+    }
+
+    function clearFilters() {
+      document.getElementById("searchInput").value = "";
+      document.getElementById("rubroFilter").value = "";
+      renderCatalog();
+    }
+
+    function renderCatalog() {
+      // Promos
+      document.getElementById("promosBox").innerHTML = (data.promos || []).map(p =>
+        `<div class="promo-strip"><strong>${esc(p.title)}:</strong> ${esc(p.desc)}</div>`
+      ).join("");
+
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const rf = document.getElementById("rubroFilter").value;
+
+      const filtered = data.products.filter(p => {
+        const matchR = !rf || p.rubro === rf;
+        const matchQ = !q || `${p.code} ${p.rubro} ${p.desc}`.toLowerCase().includes(q);
+        return matchR && matchQ;
+      });
+
+      const grouped = {};
+      for (const p of filtered) {
+        if (!grouped[p.rubro]) grouped[p.rubro] = [];
+        grouped[p.rubro].push(p);
+      }
+
+      const container = document.getElementById("catalogContainer");
+      const keys = Object.keys(grouped);
+      if (!keys.length) {
+        container.innerHTML = `<div class="panel">No se encontraron productos.</div>`;
+        return;
+      }
+
+      container.innerHTML = keys.map(rubro => `
+        <div class="rubro-block">
+          <div class="rubro-head"><span>Rubro: ${esc(rubro)}</span><span>${grouped[rubro].length} ítems</span></div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th class="col-code">Código</th>
+                  <th>Descripción</th>
+                  <th class="col-price">Pr.(1)</th>
+                  <th class="col-qty">Pedido</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${grouped[rubro].map(p => {
+                  const key = `${p.code}__${p.desc}`;
+                  const qty = cart[key]?.qty || 0;
+                  return `
+                    <tr>
+                      <td class="col-code">${esc(p.code)}</td>
+                      <td>${esc(p.desc)}</td>
+                      <td class="col-price">${fmtPrice(p.price)}</td>
+                      <td class="col-qty">
+                        <div class="qty-box">
+                          <button class="btn btn-sm" onclick="changeQty('${escJs(key)}', -1)">-</button>
+                          <span>${qty}</span>
+                          <button class="btn btn-sm btn-dark" onclick="changeQty('${escJs(key)}', 1)">+</button>
+                        </div>
+                      </td>
+                    </tr>
+                  `;
+                }).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function changeQty(key, delta) {
+      const prod = data.products.find(p => `${p.code}__${p.desc}` === key);
+      if (!prod) return;
+      const next = (cart[key]?.qty || 0) + delta;
+      if (next <= 0) delete cart[key];
+      else cart[key] = { ...prod, qty: next };
+      renderCatalog();
+      updateCartUI();
+    }
+
+    function clearCart() {
+      cart = {};
+      renderCatalog();
+      updateCartUI();
+      renderCartModal();
+    }
+
+    function updateCartUI() {
+      const items = Object.values(cart);
+      const totalQty = items.reduce((a, b) => a + b.qty, 0);
+      const totalAmt = items.reduce((a, b) => a + b.qty * Number(b.price), 0);
+      document.getElementById("cartCountTop").textContent = totalQty;
+      document.getElementById("cartSummaryText").textContent = totalQty
+        ? `${totalQty} u. — Subtotal estimado: $${totalAmt.toLocaleString("es-AR", { maximumFractionDigits: 2 })}`
+        : "Carrito vacío";
+
+      const lines = items.map(i => `• [${i.code}] ${i.desc} x${i.qty} ($${(i.qty * i.price).toFixed(2)})`).join("\n");
+      const msg = encodeURIComponent(`Hola ${data.config.title}, envío mi pedido:\n${lines}\nTotal: $${totalAmt.toFixed(2)}`);
+      const waDigits = (data.config.whatsapp || "").replace(/\D/g, "");
+      document.getElementById("waShareBtn").href = waDigits ? `https://wa.me/${waDigits}?text=${msg}` : "#";
+      document.getElementById("igShareBtn").href = data.config.instagram ? `https://instagram.com/${encodeURIComponent(data.config.instagram)}` : "#";
+    }
+
+    function openCart() {
+      renderCartModal();
+      document.getElementById("cartModal").classList.add("open");
+    }
+    function closeCart() {
+      document.getElementById("cartModal").classList.remove("open");
+    }
+
+    function renderCartModal() {
+      const items = Object.values(cart);
+      const box = document.getElementById("cartItemsBox");
+      if (!items.length) {
+        box.innerHTML = `<p class="brand-sub">Agregá productos desde el listado con el botón +.</p>`;
+        return;
+      }
+      const total = items.reduce((a, b) => a + b.qty * Number(b.price), 0);
+      box.innerHTML = `
+        <table>
+          <thead><tr><th>Cód</th><th>Descripción</th><th>Cant</th><th style="text-align:right;">Subtotal</th></tr></thead>
+          <tbody>
+            ${items.map(i => `
+              <tr>
+                <td>${esc(i.code)}</td>
+                <td>${esc(i.desc)}</td>
+                <td>${i.qty}</td>
+                <td style="text-align:right;">${(i.qty * i.price).toLocaleString("es-AR", { maximumFractionDigits: 2 })}</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+        <div style="text-align:right; font-weight:700; margin-top:8px;">Total: $${total.toLocaleString("es-AR", { maximumFractionDigits: 2 })}</div>
+      `;
+    }
+
+    function generateOrderImage() {
+      const items = Object.values(cart);
+      if (!items.length) return alert("El carrito está vacío.");
+      const canvas = document.getElementById("orderCanvas");
+      const h = Math.max(420, 220 + items.length * 36);
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#141414";
+      ctx.font = "bold 28px Courier New";
+      ctx.fillText(`${data.config.title} — PEDIDO`, 32, 52);
+      ctx.font = "18px Courier New";
+      ctx.fillText(`Fecha: ${data.config.date} | ${new Date().toLocaleTimeString("es-AR")}`, 32, 84);
+      ctx.beginPath(); ctx.moveTo(32, 102); ctx.lineTo(868, 102); ctx.stroke();
+
+      let y = 138;
+      let total = 0;
+      ctx.font = "17px Courier New";
+      for (const i of items) {
+        const sub = i.qty * Number(i.price);
+        total += sub;
+        ctx.fillText(`[${i.code}] ${i.desc.slice(0, 36)} x${i.qty}`, 32, y);
+        ctx.fillText(`$${sub.toLocaleString("es-AR", { maximumFractionDigits: 2 })}`, 710, y);
+        y += 34;
+      }
+
+      ctx.beginPath(); ctx.moveTo(32, y + 6); ctx.lineTo(868, y + 6); ctx.stroke();
+      ctx.font = "bold 22px Courier New";
+      ctx.fillText(`TOTAL: $${total.toLocaleString("es-AR", { maximumFractionDigits: 2 })}`, 32, y + 42);
+
+      canvas.style.display = "block";
+      const link = document.createElement("a");
+      link.download = `pedido-criscione-${Date.now()}.png`;
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+    }
+
+    // Admin
+    function switchView(view) {
+      document.getElementById("catalogView").classList.toggle("active", view === "catalog");
+      document.getElementById("adminView").classList.toggle("active", view === "admin");
+      document.getElementById("btnBackCatalog").style.display = view === "admin" ? "inline-flex" : "none";
+      window.location.hash = view === "admin" ? "admin" : "";
+    }
+
+    function loginAdmin() {
+      if (document.getElementById("pinInput").value === ADMIN_PIN) {
+        document.getElementById("adminLogin").style.display = "none";
+        document.getElementById("adminBody").style.display = "block";
+        fillAdminConfig();
+        renderAdminPromos();
+        renderAdminProducts();
+        renderQR();
+      } else alert("Clave incorrecta");
+    }
+
+    function fillAdminConfig() {
+      document.getElementById("cfgTitle").value = data.config.title || "";
+      document.getElementById("cfgDate").value = data.config.date || "";
+      document.getElementById("cfgTel").value = (data.config.notices || []).join(" | ");
+      document.getElementById("cfgWa").value = data.config.whatsapp || "";
+      document.getElementById("cfgIg").value = data.config.instagram || "";
+    }
+
+    function saveConfig() {
+      data.config.title = document.getElementById("cfgTitle").value.trim() || "CRISCIONE CARMEN";
+      data.config.date = document.getElementById("cfgDate").value.trim() || "12/12/2026";
+      data.config.notices = document.getElementById("cfgTel").value.split("|").map(s => s.trim()).filter(Boolean);
+      data.config.whatsapp = document.getElementById("cfgWa").value.trim();
+      data.config.instagram = document.getElementById("cfgIg").value.trim().replace(/^@/, "");
+      saveLocal();
+      alert("Configuración guardada.");
+    }
+
+    function addPromo() {
+      const title = document.getElementById("promoTitle").value.trim();
+      const desc = document.getElementById("promoDesc").value.trim();
+      if (!title) return;
+      data.promos.push({ title, desc });
+      document.getElementById("promoTitle").value = "";
+      document.getElementById("promoDesc").value = "";
+      saveLocal();
+    }
+
+    function renderAdminPromos() {
+      document.getElementById("adminPromosList").innerHTML = (data.promos || []).map((p, idx) =>
+        `<div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid var(--rule-soft);">
+          <span><strong>${esc(p.title)}</strong>: ${esc(p.desc)}</span>
+          <button class="btn btn-danger btn-sm" onclick="data.promos.splice(${idx},1); saveLocal();">X</button>
+        </div>`
+      ).join("");
+    }
+
+    function addOrUpdateProduct() {
+      const code = document.getElementById("prodCode").value.trim();
+      const rubro = document.getElementById("prodRubro").value.trim() || "20 - VARIOS";
+      const desc = document.getElementById("prodDesc").value.trim();
+      const rawPrice = document.getElementById("prodPrice").value.trim().replace(/,/g, "");
+      const price = parseFloat(rawPrice);
+      if (!code || !desc || isNaN(price)) return alert("Completá código, descripción y precio.");
+
+      const idx = data.products.findIndex(p => p.code === code && p.desc === desc);
+      if (idx >= 0) data.products[idx] = { code, rubro, desc, price };
+      else data.products.push({ code, rubro, desc, price });
+      saveLocal();
+    }
+
+    function renderAdminProducts() {
+      const q = (document.getElementById("adminSearch")?.value || "").toLowerCase();
+      const rows = data.products.filter(p => `${p.code} ${p.rubro} ${p.desc}`.toLowerCase().includes(q));
+      document.getElementById("adminProductsTable").innerHTML = rows.map((p, i) => `
+        <tr>
+          <td>${esc(p.code)}</td>
+          <td>${esc(p.rubro)}</td>
+          <td>${esc(p.desc)}</td>
+          <td><input type="number" step="0.001" value="${p.price}" style="width:110px;" onchange="updateProdPrice('${escJs(p.code)}','${escJs(p.desc)}',this.value)" /></td>
+          <td><button class="btn btn-danger btn-sm" onclick="deleteProd('${escJs(p.code)}','${escJs(p.desc)}')">Borrar</button></td>
+        </tr>
+      `).join("");
+    }
+
+    function updateProdPrice(code, desc, val) {
+      const p = data.products.find(x => x.code === code && x.desc === desc);
+      if (p) { p.price = parseFloat(val) || 0; saveLocal(); }
+    }
+
+    function deleteProd(code, desc) {
+      data.products = data.products.filter(x => !(x.code === code && x.desc === desc));
+      saveLocal();
+    }
+
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "datos.json";
+      a.click();
+    }
+
+    function importJSON(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const r = new FileReader();
+      r.onload = () => {
+        try { data = JSON.parse(r.result); saveLocal(); alert("JSON importado."); }
+        catch { alert("JSON inválido."); }
+      };
+      r.readAsText(file);
+    }
+
+    function renderQR() {
+      if (qrReady) return;
+      const url = window.location.origin + window.location.pathname;
+      new QRCode(document.getElementById("qrcode"), { text: url, width: 170, height: 170 });
+      document.getElementById("qrUrl").textContent = url;
+      qrReady = true;
+    }
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+    }
+    function escJs(s) { return esc(s).replace(/\\/g, "\\\\"); }
+
+    init();
+  </script>
+</body>
+</html>
